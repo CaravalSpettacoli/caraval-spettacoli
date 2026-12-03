@@ -60,3 +60,20 @@ export function formatOraRoma(input: Date | string): string {
   const { hour, minute } = partsInRome(input);
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
+
+const GIORNI_SETTIMANA = [
+  "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato",
+];
+const MESI_ANNO = [
+  "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+  "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+];
+
+/** "Sabato 5 dicembre" (con l'anno solo se diverso dall'anno corrente), in fuso italiano. */
+export function formatDataLungaRoma(input: Date | string): string {
+  const p = partsInRome(input);
+  const annoCorrente = partsInRome(new Date()).year;
+  const giorno = GIORNI_SETTIMANA[p.weekday];
+  const base = `${giorno.charAt(0).toUpperCase()}${giorno.slice(1)} ${p.day} ${MESI_ANNO[p.month]}`;
+  return p.year === annoCorrente ? base : `${base} ${p.year}`;
+}

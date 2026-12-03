@@ -26,6 +26,7 @@ import {
 } from "@/components/caraval/CitazioniStampaList";
 import {
   SezionePrenotazione,
+  type ProssimaDataEvento,
   type ReferenteContatto,
 } from "@/components/caraval/SezionePrenotazione";
 import { SpettacoliCorrelati } from "@/components/caraval/SpettacoliCorrelati";
@@ -67,6 +68,7 @@ type SpettacoloPage = HeroSpettacoloData & {
     noteAggiuntive?: string;
   };
   referenteContatto?: ReferenteContatto;
+  prossimeDate?: ProssimaDataEvento[];
   correlati?: SpettacoloCardLargeData[];
 };
 
@@ -207,6 +209,8 @@ export async function generateMetadata({
 }
 
 async function getData(slug: string) {
+  // Le date restano visibili fino a 3 ore dopo l'inizio dello spettacolo.
+  const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
   const [spettacolo, impostazioni] = await Promise.all([
     client.fetch<SpettacoloPage | null>(
       `*[_type == "spettacolo" && slug.current == $slug][0]{
@@ -221,6 +225,15 @@ async function getData(slug: string) {
         "referenteContatto": referenteContatto->{
           nome, ruoli, referenteAreaTesto, telefonoPubblico, emailPubblica
         },
+        "prossimeDate": *[
+          _type == "evento"
+          && spettacolo._ref == ^._id
+          && dataOra >= $cutoff
+          && mostraInCalendario != false
+        ] | order(dataOra asc) [0...6] {
+          _id, dataOra, modalitaAccesso, urlBiglietti, note,
+          luogo { nomeStruttura, citta }
+        },
         "correlati": *[
           _type == "spettacolo"
           && slug.current != $slug
@@ -231,7 +244,7 @@ async function getData(slug: string) {
           "premiAssociati": premiAssociati[]->{ _id, anno, nomePremio }
         }
       }`,
-      { slug }
+      { slug, cutoff }
     ),
     client.fetch<ImpostazioniContatti | null>(
       `*[_id == "impostazioniSito"][0]{ contattiPubblici { email, telefono } }`
@@ -263,6 +276,7 @@ export default async function SchedaSpettacolo({
       <SezionePrenotazione
         spettacolo={spettacolo}
         referente={spettacolo.referenteContatto ?? null}
+        prossimeDate={spettacolo.prossimeDate ?? []}
         fallbackContatti={fallbackContatti}
       />
       <SpettacoliCorrelati correlati={spettacolo.correlati ?? null} />

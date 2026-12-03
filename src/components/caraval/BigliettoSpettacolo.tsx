@@ -51,6 +51,24 @@ export type BigliettoSpettacoloData = {
     telefono?: string;
     email?: string;
   };
+  /** Prossima replica in calendario: etichette già formattate lato server
+   *  (fuso italiano), così server e client mostrano lo stesso testo. */
+  prossimaData?: {
+    dataLabel: string;
+    luogoLabel?: string;
+    modalitaAccesso?: "linkEsterno" | "prenotazione" | "ingressoLibero" | "botteghino";
+    urlBiglietti?: string;
+  };
+};
+
+const MODALITA_DA_EVENTO: Record<
+  NonNullable<NonNullable<BigliettoSpettacoloData["prossimaData"]>["modalitaAccesso"]>,
+  ModalitaPrenotazione
+> = {
+  linkEsterno: "linkEsterno",
+  prenotazione: "emailTelefono",
+  ingressoLibero: "ingressoLibero",
+  botteghino: "botteghino",
 };
 
 const CATEGORIA_LABEL: Record<NonNullable<BigliettoSpettacoloData["categoria"]>, string> = {
@@ -84,10 +102,19 @@ function defaultCtaLabel(modalita: ModalitaPrenotazione): string {
  *  Stati: chiuso → click CTA → reveal animato con contenuto modalità-specifico. */
 export function BigliettoSpettacolo({ data }: { data: BigliettoSpettacoloData }) {
   const [revealed, setRevealed] = useState(false);
-  const modalita: ModalitaPrenotazione =
-    data.prenotazione?.modalita ?? "richiestaContatto";
-  const ctaLabel =
-    data.prenotazione?.etichettaCustom ?? defaultCtaLabel(modalita);
+  const prossima = data.prossimaData;
+  // Con una data in calendario comanda la modalità dell'evento, non quella
+  // generica dello spettacolo.
+  const modalita: ModalitaPrenotazione = prossima?.modalitaAccesso
+    ? MODALITA_DA_EVENTO[prossima.modalitaAccesso]
+    : data.prenotazione?.modalita ?? "richiestaContatto";
+  const linkBiglietti =
+    prossima?.modalitaAccesso === "linkEsterno" ? prossima.urlBiglietti : undefined;
+  const ctaLabel = linkBiglietti
+    ? "Acquista il biglietto"
+    : prossima
+      ? defaultCtaLabel(modalita)
+      : data.prenotazione?.etichettaCustom ?? defaultCtaLabel(modalita);
   const annoProd = data.annoProduzione ?? data.annoCreazione;
   const categoriaLabel = data.categoria
     ? CATEGORIA_LABEL[data.categoria]
@@ -204,8 +231,25 @@ export function BigliettoSpettacolo({ data }: { data: BigliettoSpettacoloData })
           </p>
         )}
 
-        {/* Sottotitolo opzionale */}
-        {data.sottotitolo && (
+        {/* Prossima data in calendario */}
+        {prossima && (
+          <div className="mt-4 border-l-2 border-rosso-base pl-3 text-left">
+            <p className="text-[0.7rem] uppercase tracking-[0.15em] text-rosso-base font-semibold">
+              Prossima data
+            </p>
+            <p className="mt-0.5 text-body-s font-semibold text-nero-base leading-snug">
+              {prossima.dataLabel}
+            </p>
+            {prossima.luogoLabel && (
+              <p className="text-body-s text-nero-base/75 leading-snug">
+                {prossima.luogoLabel}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Sottotitolo opzionale (nascosto se c'è la data, per stare nel biglietto) */}
+        {data.sottotitolo && !prossima && (
           <p className="mt-3 text-body-s text-nero-base/70 italic line-clamp-2">
             {data.sottotitolo}
           </p>
@@ -237,7 +281,23 @@ export function BigliettoSpettacolo({ data }: { data: BigliettoSpettacoloData })
 
         {/* CTA con reveal */}
         <div className="min-h-[110px] flex flex-col">
-          {!revealed ? (
+          {linkBiglietti ? (
+            <a
+              href={linkBiglietti}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "biglietto-cta inline-flex items-center justify-center gap-2 w-full h-12 px-4",
+                "bg-rosso-base text-crema-base font-semibold uppercase-tracked text-body-s rounded-md",
+                "transition-all duration-base hover:bg-rosso-hover hover:-translate-y-0.5",
+                "focus-visible:outline-2 focus-visible:outline-rosso-hover focus-visible:outline-offset-2"
+              )}
+              aria-label={`Acquista il biglietto per ${data.titolo} (si apre in una nuova scheda)`}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <span>{ctaLabel}</span>
+            </a>
+          ) : !revealed ? (
             <button
               type="button"
               onClick={reveal}

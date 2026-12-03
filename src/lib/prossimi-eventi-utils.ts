@@ -21,6 +21,8 @@ export type EventoFromSanity = {
   ctaTipo?: CtaTipo;
   ctaValore?: string;
   ctaLabel?: string;
+  modalitaAccesso?: "linkEsterno" | "prenotazione" | "ingressoLibero" | "botteghino";
+  urlBiglietti?: string;
   luogo?: { nome?: string; citta?: string };
   spettacolo?: {
     titolo?: string;
@@ -50,6 +52,8 @@ export type ProssimoEvento = {
   location?: string;
   descrizioneBreve?: string;
   foto?: SanityImage;
+  /** Pagina di dettaglio: scheda spettacolo o edizione Imaginarium. */
+  dettaglioHref?: string;
   ctaHref: string;
   ctaLabel: string;
   ctaExternal: boolean;
@@ -79,6 +83,23 @@ function buildCtaForEvento(e: EventoFromSanity): {
   }
   if (tipo === "email" && e.ctaValore) {
     return { href: `mailto:${e.ctaValore}`, label, external: false };
+  }
+  // Pulsante "predefinito": usa i dati del calendario, così basta compilare
+  // la data una volta sola. Link biglietteria → biglietteria; altrimenti la
+  // scheda dello spettacolo, dove ci sono data, luogo e modo di prenotare.
+  if (e.modalitaAccesso === "linkEsterno" && e.urlBiglietti) {
+    return {
+      href: e.urlBiglietti,
+      label: e.ctaLabel ? label : "Biglietti →",
+      external: true,
+    };
+  }
+  if (e.spettacolo?.slug) {
+    return {
+      href: `/spettacoli/${e.spettacolo.slug}#prenotazione`,
+      label: e.ctaLabel ? label : "Scopri →",
+      external: false,
+    };
   }
   return { href: "/contatti", label, external: false };
 }
@@ -111,6 +132,9 @@ export function buildProssimiEventi(
         location: luogoStr || undefined,
         descrizioneBreve: e.descrizioneBreve,
         foto: e.spettacolo?.fotoHero ?? e.spettacolo?.immagineCover,
+        dettaglioHref: e.spettacolo?.slug
+          ? `/spettacoli/${e.spettacolo.slug}`
+          : undefined,
         ctaHref: cta.href,
         ctaLabel: cta.label,
         ctaExternal: cta.external,
@@ -132,6 +156,9 @@ export function buildProssimiEventi(
         location,
         descrizioneBreve: s.descrizioneBreve,
         foto: s.immagineCover,
+        dettaglioHref: s.edizioneSlug
+          ? `/imaginarium/${s.edizioneSlug}`
+          : `/imaginarium/${anno}`,
         ctaHref: s.edizioneSlug
           ? `/imaginarium/${s.edizioneSlug}`
           : `/imaginarium/${anno}`,

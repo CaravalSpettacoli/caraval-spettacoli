@@ -1,5 +1,8 @@
 import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
+import type { ReactNode } from "react";
+import { ExternalLink, MapPin } from "lucide-react";
+import { formatDataLungaRoma, formatOraRoma } from "@/lib/date-format";
 import {
   BigliettoSpettacolo,
   type BigliettoSpettacoloData,
@@ -14,6 +17,20 @@ export type ReferenteContatto = {
   telefonoPubblico?: string;
   emailPubblica?: string;
 };
+
+/** Una replica in calendario (documento `evento` collegato allo spettacolo). */
+export type ProssimaDataEvento = {
+  _id: string;
+  dataOra: string;
+  modalitaAccesso?: "linkEsterno" | "prenotazione" | "ingressoLibero" | "botteghino";
+  urlBiglietti?: string;
+  note?: string;
+  luogo?: { nomeStruttura?: string; citta?: string };
+};
+
+function luogoLabel(d: ProssimaDataEvento): string {
+  return [d.luogo?.nomeStruttura, d.luogo?.citta].filter(Boolean).join(", ");
+}
 
 export type SezionePrenotazioneSpettacolo = {
   titolo?: string;
@@ -41,10 +58,12 @@ export type SezionePrenotazioneSpettacolo = {
 export function SezionePrenotazione({
   spettacolo,
   referente,
+  prossimeDate = [],
   fallbackContatti,
 }: {
   spettacolo: SezionePrenotazioneSpettacolo;
   referente?: ReferenteContatto | null;
+  prossimeDate?: ProssimaDataEvento[];
   fallbackContatti?: { email?: string; telefono?: string } | null;
 }) {
   const telefono =
@@ -67,7 +86,16 @@ export function SezionePrenotazione({
     opzioniPrenotazione: spettacolo.opzioniPrenotazione,
     prenotazione: spettacolo.prenotazione,
     contatti: { telefono, email },
+    prossimaData: prossimeDate[0]
+      ? {
+          dataLabel: `${formatDataLungaRoma(prossimeDate[0].dataOra)} · ${formatOraRoma(prossimeDate[0].dataOra)}`,
+          luogoLabel: luogoLabel(prossimeDate[0]) || undefined,
+          modalitaAccesso: prossimeDate[0].modalitaAccesso,
+          urlBiglietti: prossimeDate[0].urlBiglietti,
+        }
+      : undefined,
   };
+  const haDate = prossimeDate.length > 0;
 
   const pdfUrl = spettacolo.schedaTecnicaPdf?.asset?.url;
   const pdfFilename = spettacolo.schedaTecnicaPdf?.asset?.originalFilename;
@@ -116,11 +144,29 @@ export function SezionePrenotazione({
               Per vedere {titolo}
             </p>
             <h2 className="mt-3 font-display text-display-m text-crema-base text-balance leading-tight">
-              {headingForModalita}
+              {haDate
+                ? prossimeDate.length === 1
+                  ? "Prossima data"
+                  : "Prossime date"
+                : headingForModalita}
             </h2>
-            <p className="mt-4 text-body-l text-crema-muted">
-              {descriptionForModalita}
-            </p>
+            {haDate ? (
+              <ul className="mt-6 flex flex-col gap-4 text-left">
+                {prossimeDate.map((d) => (
+                  <ProssimaDataRiga
+                    key={d._id}
+                    data={d}
+                    telefono={telefono}
+                    email={email}
+                    titolo={titolo}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-body-l text-crema-muted">
+                {descriptionForModalita}
+              </p>
+            )}
             {spettacolo.prenotazione?.noteAggiuntive && (
               <p className="mt-4 text-body-s text-crema-muted italic">
                 {spettacolo.prenotazione.noteAggiuntive}
@@ -156,6 +202,80 @@ export function SezionePrenotazione({
         </div>
       </Container>
     </Section>
+  );
+}
+
+function ProssimaDataRiga({
+  data,
+  telefono,
+  email,
+  titolo,
+}: {
+  data: ProssimaDataEvento;
+  telefono?: string;
+  email?: string;
+  titolo: string;
+}) {
+  const luogo = luogoLabel(data);
+  const ctaClass =
+    "mt-3 inline-flex items-center gap-2 px-4 py-2 bg-rosso-base text-crema-bright hover:bg-rosso-hover transition-colors duration-base rounded-md text-body-s font-semibold uppercase-tracked";
+
+  let azione: ReactNode = null;
+  if (data.modalitaAccesso === "linkEsterno" && data.urlBiglietti) {
+    azione = (
+      <a
+        href={data.urlBiglietti}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={ctaClass}
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        <span>Acquista il biglietto</span>
+      </a>
+    );
+  } else if (data.modalitaAccesso === "ingressoLibero") {
+    azione = (
+      <p className="mt-2 text-body-s font-semibold text-crema-base">Ingresso libero</p>
+    );
+  } else if (data.modalitaAccesso === "botteghino") {
+    azione = (
+      <p className="mt-2 text-body-s font-semibold text-crema-base">
+        Biglietti al botteghino del teatro
+      </p>
+    );
+  } else if (email || telefono) {
+    azione = (
+      <a
+        href={
+          email
+            ? `mailto:${email}?subject=${encodeURIComponent(`Prenotazione ${titolo} — ${formatDataLungaRoma(data.dataOra)}`)}`
+            : `tel:${telefono!.replace(/\s+/g, "")}`
+        }
+        className={ctaClass}
+      >
+        <span>Prenota il posto</span>
+      </a>
+    );
+  }
+
+  return (
+    <li className="border-l-2 border-rosso-base pl-4">
+      <p className="text-body-l font-semibold text-crema-base">
+        <time dateTime={data.dataOra}>
+          {formatDataLungaRoma(data.dataOra)} · ore {formatOraRoma(data.dataOra)}
+        </time>
+      </p>
+      {luogo && (
+        <p className="mt-1 flex items-center gap-1.5 text-body-s text-crema-muted">
+          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>{luogo}</span>
+        </p>
+      )}
+      {data.note && (
+        <p className="mt-1 text-body-s text-crema-muted italic">{data.note}</p>
+      )}
+      {azione}
+    </li>
   );
 }
 

@@ -112,7 +112,7 @@ export default defineType({
       type: "string",
       options: {
         list: [
-          { title: "Default — link a /contatti", value: "default" },
+          { title: "Automatico — biglietteria se c’è il link, altrimenti scheda spettacolo", value: "default" },
           { title: "Link esterno (URL)", value: "link" },
           { title: "Numero di telefono", value: "telefono" },
           { title: "Email", value: "email" },
@@ -127,7 +127,7 @@ export default defineType({
       title: "Valore CTA",
       type: "string",
       description:
-        'URL completo, numero telefono, o email. Lascia vuoto se tipo "default" (porta a /contatti).',
+        'URL completo, numero telefono, o email. Lascia vuoto se tipo "Automatico": usa il link biglietteria dell’evento o la scheda dello spettacolo.',
       hidden: ({ parent }) =>
         !parent?.ctaTipo || parent.ctaTipo === "default",
       group: "homepage",

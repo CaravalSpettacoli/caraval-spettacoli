@@ -140,7 +140,7 @@ async function getHomepageData() {
         && dataOra >= $cutoff
       ] | order(coalesce(ordinePriorita, 999), dataOra asc) {
         _id, dataOra, descrizioneBreve, mostraInHomepage, ordinePriorita,
-        ctaTipo, ctaValore, ctaLabel,
+        ctaTipo, ctaValore, ctaLabel, modalitaAccesso, urlBiglietti,
         luogo { "nome": nomeStruttura, citta },
         spettacolo->{ titolo, "slug": slug.current, immagineCover, fotoHero }
       }`,
