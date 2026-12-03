@@ -55,7 +55,7 @@ function EventoFeedRow({ evento }: { evento: ProssimoEvento }) {
   const isImaginarium = evento.fonte === "imaginarium";
 
   return (
-    <article className="evento-row grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-4 md:gap-6 items-center p-4 md:p-5 transition-all duration-base hover:-translate-y-0.5">
+    <article className="evento-row relative grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-4 md:gap-6 items-center p-4 md:p-5 transition-all duration-base hover:-translate-y-0.5">
       {/* Foto sx (desktop) / top (mobile) */}
       <div className="relative w-full aspect-[4/3] md:h-[120px] md:aspect-auto rounded-md overflow-hidden">
         {fotoUrl ? (
@@ -100,7 +100,18 @@ function EventoFeedRow({ evento }: { evento: ProssimoEvento }) {
         </div>
 
         <h3 className="evento-row-title font-display text-h4 leading-tight m-0 truncate">
-          {evento.titolo}
+          {evento.dettaglioHref ? (
+            // Link "allungato": tutta la riga (foto, data, titolo) porta alla
+            // scheda; il pulsante a destra resta sopra e va ai biglietti.
+            <Link
+              href={evento.dettaglioHref}
+              className="after:absolute after:inset-0 after:content-[''] after:rounded-md hover:text-rosso-hover transition-colors focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-rosso-base"
+            >
+              {evento.titolo}
+            </Link>
+          ) : (
+            evento.titolo
+          )}
         </h3>
 
         {evento.location && (
@@ -118,10 +129,10 @@ function EventoFeedRow({ evento }: { evento: ProssimoEvento }) {
       </div>
 
       {/* CTA */}
-      <div className="flex md:justify-end">
+      <div className="relative z-10 flex md:justify-end pointer-events-none">
         <Link
           href={evento.ctaHref}
-          className="evento-row-cta inline-flex items-center px-4 py-2 text-caption uppercase tracking-wider border transition-all duration-base rounded-md"
+          className="evento-row-cta pointer-events-auto inline-flex items-center px-4 py-2 text-caption uppercase tracking-wider border transition-all duration-base rounded-md"
           {...(evento.ctaExternal
             ? { target: "_blank", rel: "noopener noreferrer" }
             : {})}
